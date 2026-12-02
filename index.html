@@ -354,6 +354,8 @@ h1,h2,h3{margin:0;font-weight:400;font-family:var(--display);letter-spacing:.2px
 .beads i.cur{background:var(--rosa);border-color:var(--rosa);transform:scale(1.25)}
 .ly-pause{margin:-8px 0 22px;font-size:14px;opacity:.5}.ly-pause.now{opacity:1}
 .ly-pause .skip,.ly-int .cd button{margin-left:10px;padding:6px 12px;border-radius:12px;background:rgba(255,255,255,.16);font-weight:600;font-size:13px;color:#fff}
+.sugs button[hidden]{display:none}
+.pick-row{display:flex;align-items:center;gap:6px}.pick-row .pick{flex:1;min-width:0}
 .btn-p.ghost{background:transparent;color:var(--ink-2);margin-top:6px}
 .hist-row{display:flex;gap:14px;margin:0 20px;padding:12px 0;border-bottom:1px solid var(--line)}
 .hist-row b{font-family:var(--display);font-size:18px;font-weight:400;color:var(--rosa-txt);min-width:30px}
@@ -535,6 +537,7 @@ const I={
   chev:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>',
   back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 6-6 6 6 6"/></svg>',
   check:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
+  edit:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>',
   trash:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
   plus:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   cal:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
@@ -758,6 +761,7 @@ async function renderHoy(){
 /* ================= Elegir intenciones antes de rezar =================
    modo "rezo": antes de cada Rosario o Coronilla · "inicio": antes del primer día de una novena
    modo "nueva": empezar otra novena (con fecha) · "editar": cambiar las de la novena en curso */
+let VOLVER_EL=null;
 async function sheetElegirInt(id,n,modo){
   const dev=await loadDev(id),st=await devState(id),c=cur(st),G=await misInt(),un=u(dev);
   let pre=new Set(activas(c).map(x=>x.id));
@@ -769,7 +773,7 @@ async function sheetElegirInt(id,n,modo){
     :modo==="editar"?"Marca las intenciones que presentas en esta novena. La voz las lee cada día."
     :`Marca las de tu lista o escribe una nueva. La voz las presentará durante ${dev.type==="novena"?"cada día de la novena":esta(dev)+" "+un}.`;
   openSheet(`<h3>${tit}</h3><div class="sub">${sub}</div>
-    ${lista.length?`<div class="pick-h">Tus intenciones</div><div class="picks" id="elPicks">${lista.map(x=>`<label class="pick big"><input type="checkbox" value="${x.id}" ${pre.has(x.id)?"checked":""}><span><span class="pt">${esc(x.texto)}</span><span class="ps">Desde el ${fechaCorta(parseYmd(x.fecha))}</span></span></label>`).join("")}</div>`:""}
+    ${lista.length?`<div class="pick-h">Tus intenciones</div><div class="picks" id="elPicks">${lista.map(x=>`<div class="pick-row"><label class="pick big"><input type="checkbox" value="${x.id}" ${pre.has(x.id)?"checked":""}><span><span class="pt">${esc(x.texto)}</span><span class="ps">Desde el ${fechaCorta(parseYmd(x.fecha))}</span></span></label><button type="button" class="icon-btn" aria-label="Editar o borrar «${esc(x.texto)}»" onclick="VOLVER_EL=()=>sheetElegirInt('${id}',${n||0},'${modo}');sheetEditarInt('${x.id}',VOLVER_EL)">${I.edit}</button></div>`).join("")}</div>`:""}
     <div class="pick-h">${lista.length?"O escribe una nueva":"Escribe tu intención"}</div>
     <textarea id="elTx" placeholder="Te pido por…" maxlength="600" style="min-height:76px;margin-top:6px"></textarea>
     ${sugsHtml("elTx")}
@@ -859,8 +863,8 @@ async function dondeSeReza(){ // id de intención → rezos en curso donde está
 async function renderIntenciones(){
   const G=await misInt(),act=activasG(G).slice().reverse(),rec=G.lista.filter(x=>x.recibida).sort((a,b)=>b.recibida.localeCompare(a.recibida));
   const donde=await dondeSeReza();
-  const card=x=>`<div class="int ${x.recibida?"ok":""}"><div class="tx">${esc(x.texto)}<div class="when">${x.recibida?"Gracia recibida el "+fechaCorta(parseYmd(x.recibida)):donde[x.id]?"Rezando en: "+esc(donde[x.id].join(", ")):"Desde el "+fechaCorta(parseYmd(x.fecha))}</div></div>
-    <div class="acts">${x.recibida?`<button class="icon-btn" aria-label="Quitar la marca de gracia recibida" onclick="recibidaG('${x.id}',false)">${I.loop}</button>`:`<button class="icon-btn gold" aria-label="Marcar como gracia recibida" onclick="recibidaG('${x.id}',true)">${I.check}</button>`}<button class="icon-btn" aria-label="Borrar" onclick="borrarG('${x.id}')">${I.trash}</button></div></div>`;
+  const card=x=>`<div class="int ${x.recibida?"ok":""}"><div class="tx" role="button" tabindex="0" aria-label="Editar: ${esc(x.texto)}" onclick="sheetEditarInt('${x.id}')">${esc(x.texto)}<div class="when">${x.recibida?"Gracia recibida el "+fechaCorta(parseYmd(x.recibida)):donde[x.id]?"Rezando en: "+esc(donde[x.id].join(", ")):"Desde el "+fechaCorta(parseYmd(x.fecha))}</div></div>
+    <div class="acts">${x.recibida?`<button class="icon-btn" aria-label="Quitar la marca de gracia recibida" onclick="recibidaG('${x.id}',false)">${I.loop}</button>`:`<button class="icon-btn gold" aria-label="Marcar como gracia recibida" onclick="recibidaG('${x.id}',true)">${I.check}</button>`}<button class="icon-btn" aria-label="Editar o borrar" onclick="sheetEditarInt('${x.id}')">${I.edit}</button></div></div>`;
   paint(`<div class="screen-title">Mis intenciones</div>
     <div class="sub pad">Una sola lista para todos tus rezos. Al empezar una novena, un Rosario o una Coronilla eliges por cuáles rezas, y la voz las presenta.</div>
     ${act.length?`<h2 class="sec">Por las que pido</h2>${act.map(card).join("")}`:`<div class="empty"><div class="big">Aún no tienes intenciones</div>Escribe aquí por quién o por qué rezas. Las podrás elegir al empezar cada rezo.</div>`}
@@ -869,9 +873,31 @@ async function renderIntenciones(){
   $("#screen").insertAdjacentHTML("beforeend",`<button class="fab" onclick="sheetIntencion()">${I.plus}Nueva intención</button>`);
 }
 async function recibidaG(iid,on){const G=await misInt(),x=G.lista.find(i=>i.id===iid);if(!x)return;x.recibida=on?hoyStr():null;await Store.set("intenciones",G);if(on)toast("¡Gracias, Señor!");P.reset();renderIntenciones();badge()}
-async function borrarG(iid){const G=await misInt(),x=G.lista.find(i=>i.id===iid);if(!x)return;
-  if(!confirmar(`¿Borrar «${x.texto}» de tu lista?`))return;
-  G.lista=G.lista.filter(i=>i.id!==iid);await Store.set("intenciones",G);P.reset();renderIntenciones();badge()}
+/* Editar o borrar una intención: se abre al tocar su texto o el lápiz. Al cambiar el texto, cambia en todos los
+   rezos donde está elegida (los ciclos guardan el mismo id) y la voz se vuelve a preparar con el texto nuevo.
+   Borrar se confirma dentro del mismo panel (no con la ventanita del navegador, que en el iPhone instalado
+   o dentro de Claude puede no aparecer). */
+async function sheetEditarInt(iid,volver){const G=await misInt(),x=G.lista.find(i=>i.id===iid);if(!x)return;
+  const donde=(await dondeSeReza())[iid];
+  openSheet(`<h3>Tu intención</h3><div class="sub">${donde?"Se está rezando en: "+esc(donde.join(", "))+". Los cambios se aplican ahí también.":"Puedes corregir el texto o borrarla."}</div>
+    <textarea id="edTx" maxlength="600">${esc(x.texto)}</textarea>
+    <button class="btn-p" id="edOk">Guardar cambios</button>
+    <button class="btn-p ghost" id="edRec">${x.recibida?"Quitar la marca de gracia recibida":"Marcar como gracia recibida"}</button>
+    <div id="edBorrar"><button class="btn-p ghost" style="color:#B3261E" id="edDel">Borrar intención</button></div>`);
+  const t=$("#edTx"),ok=$("#edOk"),fin=async(msg)=>{closeSheet();if(msg)toast(msg);P.reset();badge();if(volver)volver();else renderIntenciones()};
+  t.oninput=()=>{ok.disabled=!t.value.trim()};
+  ok.onclick=async()=>{const v=t.value.replace(/\s+/g," ").trim();if(!v)return;
+    if(v===x.texto)return fin();
+    if(G.lista.some(i=>i.id!==iid&&normInt(i.texto)===normInt(v))){toast("Ya tienes una intención con ese texto",2500,true);return}
+    x.texto=v;await Store.set("intenciones",G);setTimeout(prepararVoces,300);fin("Intención actualizada")};
+  $("#edRec").onclick=async()=>{x.recibida=x.recibida?null:hoyStr();await Store.set("intenciones",G);fin(x.recibida?"¡Gracias, Señor!":"")};
+  $("#edDel").onclick=()=>{$("#edBorrar").innerHTML=`<div class="sub" style="margin-top:12px;text-align:center">¿Borrar «${esc(x.texto)}» de tu lista?${donde?" También dejará de leerse en "+esc(donde.join(", "))+".":""}</div>
+      <button class="btn-p" style="background:#B3261E;color:#fff" id="edSi">Sí, borrar</button><button class="btn-p ghost" id="edNo">No, conservarla</button>`;
+    $("#edSi").onclick=()=>borrarG(iid,true).then(()=>fin("Intención borrada"));$("#edNo").onclick=()=>sheetEditarInt(iid,volver)}}
+async function borrarG(iid,yaConfirmado){const G=await misInt(),x=G.lista.find(i=>i.id===iid);if(!x)return;
+  if(!yaConfirmado)return sheetEditarInt(iid);
+  G.lista=G.lista.filter(i=>i.id!==iid);await Store.set("intenciones",G);
+  if(yaConfirmado!==true){P.reset();renderIntenciones();badge()}}
 function confirmar(t){try{return window.confirm(t)}catch(e){return true}}
 /* Sugerencias de intención: se pueden marcar varias; cada una se agrega en su propia línea debajo de lo escrito */
 const SUGS=["Por la salud de mi familia","Por mi trabajo","Por la paz en mi hogar","Por los enfermos","Por las almas del purgatorio"];
@@ -1400,7 +1426,7 @@ async function speakEs0(text,tk,rate){
 
 
 /* ================= App instalable: compartir, instalar, actualizar ================= */
-const APP_VERSION="2026.11.29-8df7b2";
+const APP_VERSION="2026.12.01-31d0c0";
 const PUBLIC_URL="https://vbolinches.github.io/hub-de-fe/";
 const IN_CLAUDE=(()=>{try{return !!window.claude}catch(e){return false}})();
 const IS_STANDALONE=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
